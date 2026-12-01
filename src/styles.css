@@ -2308,3 +2308,13 @@ body {
 .cb-spend span:last-child { font-variant-numeric: tabular-nums; font-weight: 700; }
 .cb-open { align-self: flex-start; margin-top: 4px; font-size: 12.5px; }
 .s-card.from { background: var(--surface-2); color: var(--muted); }
+
+/* Savings pot: what's in it and the amount saved before */
+.pot-working { margin: 2px 0 0; }
+.pot-capital { flex-wrap: wrap; align-items: flex-end; }
+.pot-start { display: flex; flex-direction: column; gap: 3px; flex: 1 1 130px; min-width: 0; font-size: 12px; font-weight: 800; color: var(--muted); }
+.pot-start input, .pot-start select { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; font-size: 14px; color: var(--text); }
+.pot-year { margin-top: 12px; }
+@media (max-width: 600px) {
+  .modal .pot-start input, .modal .pot-start select, .modal .withdraw-form input { font-size: 16px; min-height: 42px; }
+}

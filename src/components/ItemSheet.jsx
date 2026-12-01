@@ -478,8 +478,8 @@ export default function ItemSheet(props) {
         )}
         {kind === 'savings' && (
           <section className="sheet-section">
-            <h3>Saved each month</h3>
-            <SavingsTracker ledgerId={ledgerId} itemId={itemId} year={yearOf(pk)} log={tracks?.[itemId]?.log} periods={periods} currency={currency} name={item.name} />
+            <h3>Savings pot</h3>
+            <SavingsTracker ledgerId={ledgerId} itemId={itemId} pk={pk} track={tracks?.[itemId]} periods={periods} currency={currency} name={item.name} username={username} />
           </section>
         )}
         {isGroup && (
