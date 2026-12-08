@@ -2349,3 +2349,14 @@ body {
 .wk-who { font-size: 12px; font-weight: 900; }
 .wk-entry { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; font-size: 13px; padding: 2px 0; }
 .wk-entry span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Weekly spend: a week's spends by category */
+.wk-person { display: flex; flex-direction: column; gap: 2px; }
+.wk-cat > summary { display: grid; grid-template-columns: minmax(0, 1fr) 56px auto; align-items: center; gap: 8px; padding: 5px 0; cursor: pointer; list-style: none; font-size: 13px; }
+.wk-cat > summary::-webkit-details-marker { display: none; }
+.wk-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.wk-cat-name::before { content: '▸ '; color: var(--muted); }
+.wk-cat[open] .wk-cat-name::before { content: '▾ '; }
+.wk-cat-bar { height: 6px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+.wk-cat-bar i { display: block; height: 100%; border-radius: 999px; }
+.wk-cat > summary b { font-variant-numeric: tabular-nums; }
+.wk-cat .wk-entry { padding-left: 14px; }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MONTHS, sorted, weeklyPicked, weeklySpend } from '../lib/budget';
+import { MONTHS, byCategoryOf, sorted, weeklyPicked, weeklySpend } from '../lib/budget';
 import { patchPath } from '../lib/db';
 import { formatMoney } from '../lib/format';
 import Modal from './Modal';
@@ -94,19 +94,32 @@ export default function WeeklySpend({ ledgerId, pk, period, spending, settings, 
               </b>
               {people.map((p, i) =>
                 p.entries[openWeek].length ? (
-                  <div key={p.id}>
+                  <div key={p.id} className="wk-person">
                     <span className="wk-who" style={{ color: COLORS[i % COLORS.length] }}>
-                      {p.name}
+                      {p.name} <span className="muted small">· {formatMoney(p.perWeek[openWeek], currency)}</span>
                     </span>
-                    {p.entries[openWeek].map((e, k) => (
-                      <div key={k} className="wk-entry">
-                        <span className="muted small">{day(e.date)}</span>
-                        <span>
-                          {e.name}
-                          {e.item && e.item !== e.name ? <span className="muted small"> · {e.item}</span> : null}
-                        </span>
-                        <span>{formatMoney(e.amount, currency)}</span>
-                      </div>
+                    {byCategoryOf(p.entries[openWeek]).map((g) => (
+                      <details key={g.label} className="wk-cat">
+                        <summary>
+                          <span className="wk-cat-name">
+                            {g.label} <span className="muted small">· {g.entries.length}</span>
+                          </span>
+                          <span className="wk-cat-bar">
+                            <i style={{ width: `${p.perWeek[openWeek] ? (g.amount / p.perWeek[openWeek]) * 100 : 0}%`, background: COLORS[i % COLORS.length] }} />
+                          </span>
+                          <b>{formatMoney(g.amount, currency)}</b>
+                        </summary>
+                        {g.entries.map((e, k) => (
+                          <div key={k} className="wk-entry">
+                            <span className="muted small">{day(e.date)}</span>
+                            <span>
+                              {e.name}
+                              {e.item && e.item !== e.name ? <span className="muted small"> · {e.item}</span> : null}
+                            </span>
+                            <span>{formatMoney(e.amount, currency)}</span>
+                          </div>
+                        ))}
+                      </details>
                     ))}
                   </div>
                 ) : null,
