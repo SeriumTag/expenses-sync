@@ -1199,11 +1199,14 @@ body.dragging-now, body.dragging-now * { cursor: grabbing !important; user-selec
 .budget-track span { display: block; height: 100%; border-radius: 999px; background: var(--ok); transition: width 0.3s; }
 .budget-bar.near .budget-track span { background: #e6a93a; }
 .budget-bar.over .budget-track span { background: var(--danger); }
+/* Stacked at every width: the sheet is phone-width even on a PC, and on one row
+   the "what" box was squeezed to nothing. */
 .spend-form {
   display: grid; gap: 6px; align-items: center; margin-top: 8px;
-  grid-template-columns: 128px minmax(0, 1fr) 120px 84px auto auto;
-  grid-template-areas: 'date what cat amt clip add';
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  grid-template-areas: 'what what what' 'date amt clip' 'cat add add';
 }
+.spend-form input, .spend-form .spend-clip, .spend-form .btn.primary { min-height: 40px; box-sizing: border-box; }
 .spend-form input[type='date'] { grid-area: date; }
 .spend-form input[aria-label='What was it'] { grid-area: what; }
 .spend-form input[aria-label='Category'] { grid-area: cat; }
@@ -1227,9 +1230,6 @@ body.dragging-now, body.dragging-now * { cursor: grabbing !important; user-selec
 .budget-row { padding: 10px 12px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-sm); }
 .budget-row-top { display: flex; align-items: center; gap: 8px; }
 .budget-last { margin: 2px 0 0; }
-@media (max-width: 640px) {
-  .spend-form { grid-template-columns: 1fr 1fr 44px; grid-template-areas: 'what what what' 'date amt clip' 'cat add add'; }
-}
 
 /* Receipts on spends */
 .spend-clip { padding: 6px 8px !important; font-size: 14px; line-height: 1; }
