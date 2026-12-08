@@ -717,20 +717,22 @@ export const weeklyPicked = (item, id, picks) => (item?.track ? false : picks?.[
 // Each person's spending by week of the month, from the ticked items in the
 // groups they pay for: spends by their own date, bills on their date.
 // { weeks, people: [{ id, name, perWeek, total, entries: [[...]] }], shared }
-// The one category an entry is grouped under: the spend's own (first one if
-// several), else its item's, else the item's name.
-const catOf = (spendCat, item) => splitCats(spendCat)[0] || splitCats(item?.category)[0] || item?.name || 'Other';
-// A person's entries in one week, grouped: [{ label, amount, entries }], biggest first.
-export function byCategoryOf(entries) {
+// A person's entries in one week, one group per budget / bill, biggest first:
+// [{ itemId, tabId, label, amount, entries }]. Same names in different groups
+// stay apart (label gets " · Group" when `tabName` is given).
+export function byItemOf(entries, tabName) {
   const map = new Map();
   for (const e of entries || []) {
-    const k = e.category.toLowerCase();
-    if (!map.has(k)) map.set(k, { label: e.category, amount: 0, entries: [] });
+    const k = `${e.tabId}:${e.itemId}`;
+    if (!map.has(k)) map.set(k, { itemId: e.itemId, tabId: e.tabId, label: e.item || e.name, amount: 0, entries: [] });
     const g = map.get(k);
     g.amount = Math.round((g.amount + e.amount) * 100) / 100;
     g.entries.push(e);
   }
-  return [...map.values()].sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
+  const out = [...map.values()];
+  const names = out.map((g) => g.label.toLowerCase());
+  if (tabName) for (const g of out) if (names.filter((n) => n === g.label.toLowerCase()).length > 1) g.label = `${g.label} · ${tabName(g.tabId)}`;
+  return out.sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
 }
 export function weeklySpend(period, pk, spending, picks) {
   const weeks = weeksInMonth(pk);
@@ -754,10 +756,10 @@ export function weeklySpend(period, pk, spending, picks) {
     for (const [id, item] of Object.entries(items || {})) {
       if (!item || !weeklyPicked(item, id, picks) || isPaused(item, pk)) continue;
       if (item.budget) {
-        for (const s of spendsIn(spending, id, pk)) add(tabId, weekOf(s.date), { date: s.date, name: s.note || item.name || 'Spend', item: item.name || '', category: catOf(s.category, item), amount: Number(s.amount) || 0 });
+        for (const s of spendsIn(spending, id, pk)) add(tabId, weekOf(s.date), { date: s.date, name: s.note || item.name || 'Spend', item: item.name || '', itemId: id, tabId, category: splitCats(s.category)[0] || '', amount: Number(s.amount) || 0 });
       } else {
         const date = `${pk}-${/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') ? item.date.slice(8, 10) : '01'}`;
-        add(tabId, weekOf(date), { date, name: item.name || 'Bill', item: item.name || '', category: catOf(null, item), amount: Math.round(monthlyOf(item) * 100) / 100 });
+        add(tabId, weekOf(date), { date, name: item.name || 'Bill', item: item.name || '', itemId: id, tabId, category: '', amount: Math.round(monthlyOf(item) * 100) / 100 });
       }
     }
   }

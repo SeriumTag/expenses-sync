@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { MONTHS, byCategoryOf, sorted, weeklyPicked, weeklySpend } from '../lib/budget';
+import { useRef, useState } from 'react';
+import { MONTHS, byItemOf, sorted, weeklyPicked, weeklySpend } from '../lib/budget';
 import { patchPath } from '../lib/db';
 import { formatMoney } from '../lib/format';
 import Modal from './Modal';
@@ -12,7 +12,13 @@ const day = (ds) => `${Number(ds.slice(8, 10))} ${MONTHS[Number(ds.slice(5, 7)) 
 export default function WeeklySpend({ ledgerId, pk, period, spending, settings, currency }) {
   const picks = settings?.weekly?.items || {};
   const [choosing, setChoosing] = useState(false);
-  const [openWeek, setOpenWeek] = useState(null);
+  const [sheet, setSheet] = useState(null); // { week, person } while the week pop-up is open
+  // Open a week: on the person whose bar was tapped, else the first who spent.
+  const openWeek = (wi, e) => {
+    const tapped = e?.target?.closest?.('[data-person]')?.dataset.person;
+    const first = people.findIndex((p) => p.perWeek[wi] > 0);
+    setSheet({ week: wi, person: tapped != null ? Number(tapped) : Math.max(0, first) });
+  };
   const { weeks, people, shared } = weeklySpend(period, pk, spending, picks);
   if (!weeks.length || !people.length) return null;
   const today = new Date().toLocaleDateString('en-CA');
@@ -43,10 +49,10 @@ export default function WeeklySpend({ ledgerId, pk, period, spending, settings, 
           </div>
           <div className="wk-chart" role="img" aria-label={`Spend per week in ${month}`}>
             {weeks.map((w, wi) => (
-              <button key={w.start} className={`wk-group ${wi === current ? 'current' : ''} ${openWeek === wi ? 'picked' : ''}`} onClick={() => setOpenWeek(openWeek === wi ? null : wi)} aria-label={`${w.label} ${month}: ${people.map((p) => `${p.name} ${formatMoney(p.perWeek[wi], currency)}`).join(', ')}`}>
+              <button key={w.start} className={`wk-group ${wi === current ? 'current' : ''} ${sheet?.week === wi ? 'picked' : ''}`} onClick={(e) => openWeek(wi, e)} aria-label={`${w.label} ${month}: ${people.map((p) => `${p.name} ${formatMoney(p.perWeek[wi], currency)}`).join(', ')}`}>
                 <span className="wk-bars-row">
                   {people.map((p, i) => (
-                    <span key={p.id} className="wk-bar-col">
+                    <span key={p.id} className="wk-bar-col" data-person={i}>
                       <span className="wk-val">{p.perWeek[wi] > 0 ? Math.round(p.perWeek[wi]) : ''}</span>
                       <i style={{ height: `${p.perWeek[wi] > 0 ? Math.max(4, (p.perWeek[wi] / max) * 100) : 2}%`, background: COLORS[i % COLORS.length], opacity: p.perWeek[wi] > 0 ? 1 : 0.25 }} />
                     </span>
@@ -68,7 +74,7 @@ export default function WeeklySpend({ ledgerId, pk, period, spending, settings, 
             </thead>
             <tbody>
               {weeks.map((w, wi) => (
-                <tr key={w.start} className={wi === current ? 'current' : ''} onClick={() => setOpenWeek(openWeek === wi ? null : wi)}>
+                <tr key={w.start} className={wi === current ? 'current' : ''} onClick={() => openWeek(wi)}>
                   <td>
                     {w.label} {month}
                   </td>
@@ -87,52 +93,143 @@ export default function WeeklySpend({ ledgerId, pk, period, spending, settings, 
               </tr>
             </tfoot>
           </table>
-          {openWeek !== null && (
-            <div className="wk-detail-list">
-              <b>
-                {weeks[openWeek].label} {month}
-              </b>
-              {people.map((p, i) =>
-                p.entries[openWeek].length ? (
-                  <div key={p.id} className="wk-person">
-                    <span className="wk-who" style={{ color: COLORS[i % COLORS.length] }}>
-                      {p.name} <span className="muted small">· {formatMoney(p.perWeek[openWeek], currency)}</span>
-                    </span>
-                    {byCategoryOf(p.entries[openWeek]).map((g) => (
-                      <details key={g.label} className="wk-cat">
-                        <summary>
-                          <span className="wk-cat-name">
-                            {g.label} <span className="muted small">· {g.entries.length}</span>
-                          </span>
-                          <span className="wk-cat-bar">
-                            <i style={{ width: `${p.perWeek[openWeek] ? (g.amount / p.perWeek[openWeek]) * 100 : 0}%`, background: COLORS[i % COLORS.length] }} />
-                          </span>
-                          <b>{formatMoney(g.amount, currency)}</b>
-                        </summary>
-                        {g.entries.map((e, k) => (
-                          <div key={k} className="wk-entry">
-                            <span className="muted small">{day(e.date)}</span>
-                            <span>
-                              {e.name}
-                              {e.item && e.item !== e.name ? <span className="muted small"> · {e.item}</span> : null}
-                            </span>
-                            <span>{formatMoney(e.amount, currency)}</span>
-                          </div>
-                        ))}
-                      </details>
-                    ))}
-                  </div>
-                ) : null,
-              )}
-              {people.every((p) => !p.entries[openWeek].length) && <p className="muted small">Nothing that week.</p>}
-            </div>
-          )}
           {total === 0 && <p className="muted small">Log a spend and each week appears here.</p>}
           {shared && <p className="muted small">A group paid by more than one person is counted for each of them.</p>}
         </>
       )}
+      {sheet && (
+        <WeekSheet
+          weeks={weeks}
+          people={people}
+          month={month}
+          currency={currency}
+          tabName={(t) => period?.tabs?.[t]?.name || 'Untitled'}
+          at={sheet}
+          onMove={setSheet}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {choosing && <WeeklyPickSheet ledgerId={ledgerId} period={period} picks={picks} onClose={() => setChoosing(false)} />}
     </section>
+  );
+}
+
+// One week, one person at a time: a bar per budget / bill, then what was spent.
+// Swipe left / right (or ‹ ›) for the next person; the footer moves between weeks.
+function WeekSheet({ weeks, people, month, currency, tabName, at, onMove, onClose }) {
+  const { week, person } = at;
+  const p = people[person];
+  const color = COLORS[person % COLORS.length];
+  const groups = byItemOf(p.entries[week], tabName);
+  const top = Math.max(1, ...groups.map((g) => g.amount));
+  const [slide, setSlide] = useState('');
+  const start = useRef(null);
+  const notes = useRef({});
+  const go = (dir) => {
+    if (people.length < 2) return;
+    setSlide(dir > 0 ? 'from-right' : 'from-left');
+    onMove({ week, person: (person + dir + people.length) % people.length });
+  };
+  const down = (x, y) => (start.current = { x, y });
+  const up = (x, y) => {
+    const s = start.current;
+    start.current = null;
+    if (!s) return;
+    const dx = x - s.x;
+    const dy = y - s.y;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+  };
+  const show = (k) => {
+    const el = notes.current[k];
+    if (!el) return;
+    el.open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const w = weeks[week];
+
+  return (
+    <Modal title={`Week ${w.label} ${month}`} onClose={onClose}>
+      <div
+        className="sheet week-sheet"
+        onTouchStart={(e) => down(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchEnd={(e) => up(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}
+        onPointerDown={(e) => e.pointerType === 'mouse' && down(e.clientX, e.clientY)}
+        onPointerUp={(e) => e.pointerType === 'mouse' && up(e.clientX, e.clientY)}
+      >
+        <div className="ws-person">
+          <button className="btn ghost sm" onClick={() => go(-1)} disabled={people.length < 2} aria-label="Previous person">
+            ‹
+          </button>
+          <span className="ws-who">
+            <b style={{ color }}>{p.name}</b>
+            <span className="muted small">{formatMoney(p.perWeek[week], currency)} this week</span>
+            <span className="ws-dots" role="tablist" aria-label="People">
+              {people.map((q, i) => (
+                <button key={q.id} role="tab" aria-selected={i === person} aria-label={q.name} className={i === person ? 'on' : ''} onClick={() => i !== person && (setSlide(i > person ? 'from-right' : 'from-left'), onMove({ week, person: i }))} />
+              ))}
+            </span>
+          </span>
+          <button className="btn ghost sm" onClick={() => go(1)} disabled={people.length < 2} aria-label="Next person">
+            ›
+          </button>
+        </div>
+
+        <div key={`${week}:${person}`} className={`ws-body ${slide}`}>
+          {groups.length === 0 ? (
+            <p className="muted ws-empty">Nothing spent by {p.name} this week.</p>
+          ) : (
+            <>
+              <div className="ws-bars" role="img" aria-label={`${p.name}'s spending by budget`}>
+                {groups.map((g, gi) => (
+                  <button key={`${g.tabId}:${g.itemId}`} className="ws-bar" onClick={() => show(`${g.tabId}:${g.itemId}`)}>
+                    <span className="ws-bar-name">
+                      {g.label} <span className="muted small">· {g.entries.length}</span>
+                    </span>
+                    <span className="ws-track">
+                      <i style={{ width: `${Math.max(3, (g.amount / top) * 100)}%`, background: color, opacity: Math.max(0.35, 1 - gi * 0.15) }} />
+                    </span>
+                    <b>{formatMoney(g.amount, currency)}</b>
+                  </button>
+                ))}
+              </div>
+              <div className="ws-notes">
+                {groups.map((g) => {
+                  const k = `${g.tabId}:${g.itemId}`;
+                  return (
+                    <details key={k} className="ws-note" open ref={(el) => (notes.current[k] = el)}>
+                      <summary>
+                        <span>{g.label}</span>
+                        <b>{formatMoney(g.amount, currency)}</b>
+                      </summary>
+                      {g.entries.map((e, k2) => (
+                        <div key={k2} className="wk-entry">
+                          <span className="muted small">{day(e.date)}</span>
+                          <span>
+                            {e.name}
+                            {e.category && <span className="ws-tag">{e.category}</span>}
+                          </span>
+                          <span>{formatMoney(e.amount, currency)}</span>
+                        </div>
+                      ))}
+                    </details>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="ws-weeks">
+          <button className="btn ghost sm" disabled={week === 0} onClick={() => (setSlide(''), onMove({ week: week - 1, person }))}>
+            ‹ {week > 0 ? weeks[week - 1].label : ''}
+          </button>
+          <span className="muted small">{people.length > 1 ? 'Swipe for the next person' : ''}</span>
+          <button className="btn ghost sm" disabled={week === weeks.length - 1} onClick={() => (setSlide(''), onMove({ week: week + 1, person }))}>
+            {week < weeks.length - 1 ? weeks[week + 1].label : ''} ›
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
