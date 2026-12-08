@@ -301,11 +301,15 @@ const trashEntry = (item, itemId, periodKey, tab, username) => ({
   deletedBy: username,
 });
 
+// A deleted savings pot isn't carried into later months (see heldPots).
+const closePot = (itemId, item, periodKey) => (item?.track && !isYearKey(periodKey) ? { [`tracks/${itemId}/closed`]: periodKey } : {});
+
 export function trashItem(ledgerId, periodKey, tab, itemId, item, username) {
   const trashId = push(ref(db, `ledgers/${ledgerId}/trash`)).key;
   return update(ref(db, `ledgers/${ledgerId}`), {
     [`periods/${periodKey}/items/${tab.id}/${itemId}`]: null,
     [`trash/${trashId}`]: trashEntry(item, itemId, periodKey, tab, username),
+    ...closePot(itemId, item, periodKey),
   }).then(() => trashId);
 }
 
@@ -318,6 +322,7 @@ export function trashTab(ledgerId, periodKey, tab, items, username) {
   };
   for (const [itemId, item] of Object.entries(items || {})) {
     patch[`trash/${push(ref(db, `ledgers/${ledgerId}/trash`)).key}`] = trashEntry(item, itemId, periodKey, tab, username);
+    Object.assign(patch, closePot(itemId, item, periodKey));
   }
   return update(ref(db, `ledgers/${ledgerId}`), patch);
 }
@@ -327,6 +332,7 @@ export async function restoreTrashed(ledgerId, trashId, entry) {
   const patch = {
     [`trash/${trashId}`]: null,
     [`periods/${entry.periodKey}/items/${entry.tabId}/${entry.itemId}`]: entry.item,
+    ...(entry.item?.track ? { [`tracks/${entry.itemId}/closed`]: null } : {}),
   };
   const tabSnap = await get(ref(db, `ledgers/${ledgerId}/${tabPath}`));
   if (!tabSnap.exists()) patch[tabPath] = { name: entry.tabName || 'Restored', order: entry.tabOrder ?? Date.now() };

@@ -67,6 +67,7 @@ import StatementImport from './StatementImport';
 import BringItemsDialog from './BringItemsDialog';
 import { CatPermContext, canEditCategories } from '../lib/catPerm';
 import { PersonSheet, SalaryStrip } from './SalaryStrip';
+import PotSheet from './PotSheet';
 import ShareDialog from './ShareDialog';
 import MascotPicker from './MascotPicker';
 import DriveScreen from './drive/DriveScreen';
@@ -669,6 +670,7 @@ export default function Ledger({ ledgerId, username, theme, onThemeChange, ledge
                 onGroup={pickGroup}
                 scrollTo={billsScroll}
                 onOpenItem={openItem}
+                onOpenPot={(pot) => setSheet({ type: 'pot', pot })}
                 onOpenInMonth={(k, tid, iid) => {
                   selectPeriod(k);
                   setSheet({ type: 'item', tabId: tid, itemId: iid });
@@ -767,6 +769,9 @@ export default function Ledger({ ledgerId, username, theme, onThemeChange, ledge
           }}
         />
 
+        {sheet?.type === 'pot' && (
+          <PotSheet key={sheet.pot.id} ledgerId={ledgerId} pk={pk} pot={sheet.pot} track={data.tracks?.[sheet.pot.id]} periods={periods} currency={currency} username={username} onClose={() => setSheet(null)} />
+        )}
         {sheetItem && (
           <ItemSheet
             key={sheet.itemId}

@@ -1,4 +1,4 @@
-import { afterExpenses, budgetItems, budgetStatus, spendStats, isYearKey, potBalance, setAsideTab, sorted, trackedItems, yearOf, yearlyRecurringSetAside } from '../lib/budget';
+import { afterExpenses, budgetItems, budgetStatus, heldPots, spendStats, isYearKey, potBalance, setAsideTab, sorted, trackedItems, yearOf, yearlyRecurringSetAside } from '../lib/budget';
 import { formatMoney } from '../lib/format';
 import { useMascot } from '../lib/mascot';
 import { buysOf, isBuyOverdue } from '../lib/crypto';
@@ -37,7 +37,10 @@ export default function HomeScreen(props) {
   const todayLabel = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const due = isYearKey(pk) ? `${pk}-12` : pk;
   const pots = trackedItems(period, tabs);
-  const saved = pots.reduce((s, p) => s + potBalance(p.id, ctx.tracks?.[p.id], ctx.periods, due), 0);
+  // Pots from earlier months that still have money in them stay until it's withdrawn.
+  const held = heldPots(ctx.periods, ctx.tracks, pk);
+  const potCount = pots.length + held.length;
+  const saved = pots.reduce((s, p) => s + potBalance(p.id, ctx.tracks?.[p.id], ctx.periods, due), 0) + held.reduce((s, p) => s + p.balance, 0);
   // Bills priced per year, plus bills that repeat yearly, spread over 12 months.
   const setAside = tabs.reduce((s, t) => s + setAsideTab(period?.items?.[t.id]), 0) + yearlyRecurringSetAside(ctx.periods, yearOf(pk));
 
@@ -155,7 +158,7 @@ export default function HomeScreen(props) {
         <button className="home-card mini" onClick={() => onGoto('bills', 'savings')}>
           <span className="muted small">🐷 Savings</span>
           <b className="pos">{formatMoney(saved, currency)}</b>
-          <span className="muted small">{pots.length ? `in ${pots.length} pot${pots.length === 1 ? '' : 's'}` : 'No savings pots yet'}</span>
+          <span className="muted small">{potCount ? `in ${potCount} pot${potCount === 1 ? '' : 's'}` : 'No savings pots yet'}</span>
         </button>
         <button className="home-card mini" onClick={() => onGoto('bills', 'recurring')} title="Yearly bills spread over 12 months">
           <span className="muted small">🗓 Monthly bills to set aside</span>

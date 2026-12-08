@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MONTHS, currentMonthKey, isYearKey, monthIndexOf, monthKey, potBalance, savingsMonths, savingsTotal, withdrawalList, yearOf } from '../lib/budget';
+import { MONTHS, currentMonthKey, firstSavingMonth, isYearKey, monthIndexOf, monthKey, potBalance, potSince, savingsMonths, savingsTotal, withdrawalList, yearOf } from '../lib/budget';
 import { confirmTwice } from '../lib/confirm';
 import { newKey, patchPath, setPath } from '../lib/db';
 import { formatMoney, parseAmount } from '../lib/format';
@@ -27,7 +27,7 @@ export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, c
   const startAmount = Number(start?.amount) || 0;
   const balance = potBalance(itemId, track, periods, upTo);
   const history = withdrawalList(track);
-  const from = start?.since || `${year}-01`;
+  const from = potSince(itemId, track, periods, upTo);
   const taken = history.reduce((s, w) => (w.date.slice(0, 7) >= from && w.date.slice(0, 7) <= upTo && w.date <= today() ? s + (Number(w.amount) || 0) : s), 0);
   const saved = balance - startAmount + taken;
 
@@ -36,7 +36,7 @@ export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, c
   // (Remembered while the box is emptied to type a new amount: it saves as you type.)
   const lastSince = useRef(null);
   if (start?.since) lastSince.current = start.since;
-  const since = start?.since || lastSince.current || months.find((m) => m.value && m.key <= now)?.key || now;
+  const since = start?.since || lastSince.current || firstSavingMonth(itemId, track, periods, now) || now;
   const saveStart = (v) => setPath(`${trackPath}/start`, v ? { amount: v, since } : null);
   const sinceChoices = Array.from({ length: 24 }, (_, i) => {
     const d = new Date(Number(now.slice(0, 4)), Number(now.slice(5, 7)) - 1 - i, 1);
@@ -123,6 +123,11 @@ export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, c
             <span>Reason / note</span>
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. Paid the insurance premium" aria-label="Reason for withdrawing" />
           </label>
+          {balance > 0 && (
+            <button type="button" className="link-btn wide withdraw-all" onClick={() => setForm({ ...form, amount: String(Math.round(balance * 100) / 100) })}>
+              Withdraw all ({formatMoney(balance, currency)})
+            </button>
+          )}
           <button className="btn primary sm" disabled={!(parseAmount(form.amount) > 0) || !form.date}>
             Record withdrawal
           </button>

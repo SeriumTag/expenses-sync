@@ -1,4 +1,4 @@
-import { FREQS, MONTHS, amountInView, cardBillMonth, findAny, isPaused, monthlyOf, recurOf, budgetStatus, spentMode, compareItem, itemCats, inView, partCats, partMonthly, sorted } from '../lib/budget';
+import { FREQS, MONTHS, amountInView, cardBillMonth, findAny, isPaused, isYearKey, monthlyOf, potBalance, recurOf, budgetStatus, spentMode, compareItem, itemCats, inView, partCats, partMonthly, sorted } from '../lib/budget';
 import { formatMoney } from '../lib/format';
 import { usePresenceCtx } from '../hooks/usePresence';
 import { ChangeBadge } from './ChangeBadge';
@@ -115,6 +115,9 @@ export default function ItemRow(props) {
           <b>{formatMoney(amount, currency)}</b>
           <span className="per-small">{poolName ? 'shared' : amountSuffix(item, shownView, noBudget)}</span>
         </span>
+        {item.track && ctx?.periods && (
+          <span className="ep2-left pos">{formatMoney(potBalance(item.id, ctx.tracks?.[item.id], ctx.periods, isYearKey(pk) ? `${pk}-12` : pk), currency)} in pot</span>
+        )}
         {status && (!noBudget || poolName) && (
           <span className={`ep2-left ${status.left < 0 ? 'neg' : 'pos'}`}>
             {status.left < 0 ? `${formatMoney(-status.left, currency)} over` : `${formatMoney(status.left, currency)} left`}

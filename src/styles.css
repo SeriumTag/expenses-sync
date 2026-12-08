@@ -2318,3 +2318,7 @@ body {
 @media (max-width: 600px) {
   .modal .pot-start input, .modal .pot-start select, .modal .withdraw-form input { font-size: 16px; min-height: 42px; }
 }
+/* Savings pots from earlier months, shown until withdrawn */
+.held-pot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 10px 4px; border: none; border-top: 1px dashed var(--line); background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; position: relative; z-index: 1; }
+.hp-main { display: flex; flex-direction: column; min-width: 0; }
+.withdraw-all { justify-self: start; }

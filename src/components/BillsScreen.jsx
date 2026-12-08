@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FREQS, MONTHS, amountInView, cardBills, carriedIn, potBalance, recurOf, setAsideTab, sorted, tabTotal, yearOf, yearlyRecurringSetAside } from '../lib/budget';
+import { FREQS, MONTHS, amountInView, cardBills, carriedIn, heldPots, potBalance, recurOf, setAsideTab, sorted, tabTotal, yearOf, yearlyRecurringSetAside } from '../lib/budget';
 import { prefs } from '../lib/session';
 import { duplicateItems, mergeItems, ordersAfter, reorderItems } from '../lib/db';
 import { reordered, useDragSort } from '../hooks/useDragSort';
@@ -20,7 +20,7 @@ export const sectionOf = (item) => (item.track ? 'savings' : item.budget ? 'expe
 
 export default function BillsScreen(props) {
   const { base, pk, period, tabs, prevPeriod, prevLabel, currency, username, view, ctx } = props;
-  const { group, onGroup, scrollTo, onViewChange, onOpenItem, onOpenInMonth, onAdd, onImport, onAddTab, groupMenu } = props;
+  const { group, onGroup, scrollTo, onViewChange, onOpenItem, onOpenPot, onOpenInMonth, onAdd, onImport, onAddTab, groupMenu } = props;
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState(() => new Set()); // "tabId:itemId"
@@ -42,6 +42,8 @@ export default function BillsScreen(props) {
   const total = entries.reduce((sum, e) => sum + amountInView(e.item, e.item.id, view, ctx), 0) + carriedSum;
   // Bills priced per year, plus (for all groups) bills that repeat yearly, spread over 12 months.
   const setAside = shownTabs.reduce((sum, t) => sum + setAsideTab(period.items?.[t.id]), 0) + (group === 'all' ? yearlyRecurringSetAside(ctx.periods, yearOf(pk)) : 0);
+  // Pots from earlier months that still have money in them.
+  const held = heldPots(ctx.periods, ctx.tracks, pk).filter((p) => group === 'all' || p.tabId === group);
   const due = /^\d{4}$/.test(pk) ? `${pk}-12` : pk;
 
   // Home's cards land on their section.
@@ -234,7 +236,8 @@ export default function BillsScreen(props) {
           {SECTIONS.map((s) => {
             const list = bySection[s.key];
             const sum = list.reduce((acc, e) => acc + amountInView(e.item, e.item.id, view, ctx), 0);
-            const saved = s.key === 'savings' ? list.reduce((acc, e) => acc + potBalance(e.item.id, ctx.tracks?.[e.item.id], ctx.periods, due), 0) : 0;
+            const saved = s.key === 'savings' ? list.reduce((acc, e) => acc + potBalance(e.item.id, ctx.tracks?.[e.item.id], ctx.periods, due), 0) + held.reduce((acc, p) => acc + p.balance, 0) : 0;
+            const potCount = s.key === 'savings' ? list.length + held.length : 0;
             const drag = group === 'all' ? null : drags[s.key];
             return (
               <section key={s.key} id={`bills-${s.key}`} className={`home-card bills-section sec-${s.key}`} aria-label={s.title}>
@@ -247,12 +250,31 @@ export default function BillsScreen(props) {
                     <span className="per-small">{FREQS[view].short}</span>
                   </span>
                 </div>
-                {s.key === 'savings' && list.length > 0 && (
+                {potCount > 0 && (
                   <p className="muted small bills-note">
-                    <b className="pos">{formatMoney(saved, currency)}</b> saved in {list.length} pot{list.length === 1 ? '' : 's'}
+                    <b className="pos">{formatMoney(saved, currency)}</b> saved in {potCount} pot{potCount === 1 ? '' : 's'}
                   </p>
                 )}
-                {list.length === 0 ? <p className="muted small bills-note">{s.hint}</p> : <div className="ep-rows" {...(drag ? drag.groupProps() : {})}>{list.map((e) => row(e, drag))}</div>}
+                {list.length === 0 ? potCount === 0 && <p className="muted small bills-note">{s.hint}</p> : <div className="ep-rows" {...(drag ? drag.groupProps() : {})}>{list.map((e) => row(e, drag))}</div>}
+                {s.key === 'savings' &&
+                  held.map((p) => (
+                    <button key={p.id} className="held-pot" onClick={() => onOpenPot(p)}>
+                      <span className="ep2-ico kind-savings" aria-hidden="true">
+                        🐷
+                      </span>
+                      <span className="hp-main">
+                        <b>{p.item.name || 'Untitled'}</b>
+                        <span className="muted small">
+                          from {MONTHS[Number(p.fromKey.slice(5, 7)) - 1]} {p.fromKey.slice(0, 4)}
+                          {group === 'all' ? ` · ${ctx.periods[p.fromKey]?.tabs?.[p.tabId]?.name || tabName(p.tabId)}` : ''}
+                        </span>
+                      </span>
+                      <span className="ep2-left pos">{formatMoney(p.balance, currency)} in pot</span>
+                      <span className="ep2-chev" aria-hidden="true">
+                        ›
+                      </span>
+                    </button>
+                  ))}
                 {s.key === 'recurring' && setAside > 0 && (
                   <p className="muted small bills-note" title="Yearly bills spread over 12 months">
                     Set aside <b>{formatMoney(setAside, currency)}/mo</b> for yearly bills

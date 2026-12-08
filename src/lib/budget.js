@@ -290,14 +290,46 @@ export function savingsMonths(year, itemId, log, periods) {
 }
 export const savingsTotal = (months) => months.reduce((s, m) => s + (Number(m.value) || 0), 0);
 
+// The first month anything was saved in a pot (typed in, or a savings item that month).
+export function firstSavingMonth(itemId, track, periods, upTo) {
+  const keys = Object.entries(track?.log || {}).filter(([, v]) => v !== null && v !== undefined).map(([k]) => k);
+  for (const [k, p] of Object.entries(periods || {})) if (!isYearKey(k) && findItem(p, itemId)?.item.track) keys.push(k);
+  return keys.filter((k) => k <= upTo).sort()[0] || null;
+}
+export const potSince = (itemId, track, periods, upTo) => track?.start?.since || firstSavingMonth(itemId, track, periods, upTo) || `${upTo.slice(0, 4)}-01`;
+
+// Pots with money still in them that aren't an item in month `pk` (a one-time
+// saving from before, a pot that ended…): shown until the money is withdrawn.
+// track.closed = the month it was deleted / removed from the list. Only the
+// balance carries on — nothing here counts as an expense.
+// [{ id, item, tabId, fromKey, balance }]
+export function heldPots(periods, tracks, pk) {
+  if (!pk || isYearKey(pk)) return [];
+  const last = new Map();
+  for (const k of Object.keys(periods || {}).filter((x) => !isYearKey(x) && x < pk).sort()) {
+    for (const [tabId, items] of Object.entries(periods[k]?.items || {})) {
+      for (const [id, item] of Object.entries(items || {})) last.set(id, { id, item, tabId, fromKey: k });
+    }
+  }
+  const out = [];
+  for (const p of last.values()) {
+    if (!p.item?.track || findItem(periods[pk], p.id)) continue;
+    const track = tracks?.[p.id];
+    if (track?.closed && track.closed <= pk && track.closed > p.fromKey) continue;
+    const balance = Math.round(potBalance(p.id, track, periods, pk) * 100) / 100;
+    if (balance > 0) out.push({ ...p, balance });
+  }
+  return out.sort((a, b) => String(a.item.name || '').localeCompare(String(b.item.name || '')));
+}
+
 // What's in a pot up to and including month `upTo`: the starting amount the
 // user already had (track.start = { amount, since: "YYYY-MM" }) plus every
-// month saved from `since` onward. Without a start, it's just the saving from
-// January of `upTo`'s year.
+// month saved from `since` onward. Without a start, it's everything saved since
+// the pot's first month, so the money stays until it's withdrawn.
 // Withdrawals from the pot count against it too (from `since`, up to `upTo`).
 export function potBalance(itemId, track, periods, upTo) {
   const start = track?.start;
-  const since = start?.since || `${upTo.slice(0, 4)}-01`;
+  const since = potSince(itemId, track, periods, upTo);
   let total = Number(start?.amount) || 0;
   for (let y = Number(since.slice(0, 4)); y <= Number(upTo.slice(0, 4)); y++) {
     total += savingsTotal(savingsMonths(y, itemId, track?.log, periods).filter((m) => m.key >= since && m.key <= upTo));
