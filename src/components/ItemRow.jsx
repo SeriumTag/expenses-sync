@@ -26,7 +26,7 @@ export default function ItemRow(props) {
   const billedLater = Boolean(cardBm && cardBm !== pk);
   const poolName = item.pool ? findAny(ctx?.period, item.pool)?.item?.name || 'shared budget' : null;
   const notCounted = Boolean(poolName) || billedLater;
-  const amount = poolName && status ? status.budget : billedLater ? monthlyOf(item) : counted;
+  const amount = poolName && status ? status.ownSpent ?? status.spent : billedLater ? monthlyOf(item) : counted;
   // Every row gets an icon square, like the design's transactions.
   const kind = item.track ? 'savings' : item.budget ? 'budget' : 'bill';
   const icon = { savings: '🐷', budget: '💸', bill: '🧾' }[kind];
@@ -113,7 +113,7 @@ export default function ItemRow(props) {
         <span className={`ep2-amount ${billedLater ? 'not-counted' : poolName ? 'pooled' : ''}`} title={notCounted ? (poolName ? `Comes out of ${poolName} — not counted again here` : 'Counts in the month the card bill comes') : undefined}>
           <ChangeBadge change={change} prevLabel={prevLabel} currency={currency} view={view} />
           <b>{formatMoney(amount, currency)}</b>
-          <span className="per-small">{poolName ? 'shared' : amountSuffix(item, shownView, noBudget)}</span>
+          <span className="per-small">{poolName ? ' spent' : amountSuffix(item, shownView, noBudget)}</span>
         </span>
         {item.track && ctx?.periods && (
           <span className="ep2-left pos">{formatMoney(potBalance(item.id, ctx.tracks?.[item.id], ctx.periods, isYearKey(pk) ? `${pk}-12` : pk, ctx.spending), currency)} in pot</span>
