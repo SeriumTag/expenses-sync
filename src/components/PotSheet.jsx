@@ -6,7 +6,7 @@ import SavingsTracker from './SavingsTracker';
 
 // A savings pot from an earlier month that still has money in it: its balance
 // in the month being shown, and withdrawing from it.
-export default function PotSheet({ ledgerId, pk, pot, track, periods, currency, username, onClose }) {
+export default function PotSheet({ ledgerId, pk, pot, track, periods, currency, username, spending, onClose }) {
   const name = pot.item.name || 'Savings';
   const from = `${MONTHS[Number(pot.fromKey.slice(5, 7)) - 1]} ${pot.fromKey.slice(0, 4)}`;
 
@@ -24,7 +24,7 @@ export default function PotSheet({ ledgerId, pk, pot, track, periods, currency, 
           From {from}
           {recurOf(pot.item) === 'once' ? ' · one-time' : ''}. Shown every month until the money is withdrawn. It isn’t counted as an expense again.
         </p>
-        <SavingsTracker ledgerId={ledgerId} itemId={pot.id} pk={pk} track={track} periods={periods} currency={currency} name={name} username={username} />
+        <SavingsTracker ledgerId={ledgerId} itemId={pot.id} pk={pk} track={track} periods={periods} currency={currency} name={name} username={username} spending={spending} />
         <button className="delete-line" onClick={removeFromList}>
           Remove from list
         </button>

@@ -4,6 +4,7 @@ import { useMascot } from '../lib/mascot';
 import { buysOf, isBuyOverdue } from '../lib/crypto';
 import { latestWeight } from '../lib/weight';
 import HappyFishIcon from './extras/HappyFishIcon';
+import WeeklySpend from './WeeklySpend';
 import GrabIcon from './drive/GrabIcon';
 import ScaleIcon from './extras/ScaleIcon';
 
@@ -38,9 +39,9 @@ export default function HomeScreen(props) {
   const due = isYearKey(pk) ? `${pk}-12` : pk;
   const pots = trackedItems(period, tabs);
   // Pots from earlier months that still have money in them stay until it's withdrawn.
-  const held = heldPots(ctx.periods, ctx.tracks, pk);
+  const held = heldPots(ctx.periods, ctx.tracks, pk, ctx.spending);
   const potCount = pots.length + held.length;
-  const saved = pots.reduce((s, p) => s + potBalance(p.id, ctx.tracks?.[p.id], ctx.periods, due), 0) + held.reduce((s, p) => s + p.balance, 0);
+  const saved = pots.reduce((s, p) => s + potBalance(p.id, ctx.tracks?.[p.id], ctx.periods, due, ctx.spending), 0) + held.reduce((s, p) => s + p.balance, 0);
   // Bills priced per year, plus bills that repeat yearly, spread over 12 months.
   const setAside = tabs.reduce((s, t) => s + setAsideTab(period?.items?.[t.id]), 0) + yearlyRecurringSetAside(ctx.periods, yearOf(pk));
 
@@ -152,6 +153,9 @@ export default function HomeScreen(props) {
           {stats.biggest && <span className="stat-note">{stats.biggest.note || 'Spend'}</span>}
         </div>
       </section>
+
+      {/* Each person's spend week by week this month */}
+      {view === 'monthly' && <WeeklySpend ledgerId={ctx.ledgerId} pk={pk} period={period} spending={ctx.spending} settings={ctx.settings} currency={currency} />}
 
       {/* 4. Savings, and yearly bills spread into a monthly set-aside */}
       <div className="home-pair">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FREQS, MONTHS, RECURS, amountInView, compareItem, isPaused, isYearKey, nextOccurrences, recurOf, spentMode, findItem, findAny, inView, monthlyOf, setAsideOf, yearOf, yearlyOf } from '../lib/budget';
+import { FREQS, MONTHS, RECURS, amountInView, compareItem, isPaused, isYearKey, nextOccurrences, recurOf, spentMode, findItem, findAny, inView, monthlyOf, potBalance, setAsideOf, yearOf, yearlyOf } from '../lib/budget';
 import { copyItemsToMonth, dateIn, duplicateItems, itemToSpend, laterCopies, moveItem, ordersAfter, removeFromLater, saveItemForward, setEndMonth, splitItem, trashItem } from '../lib/db';
 import { formatMoney, parseAmount } from '../lib/format';
 import CatField from './CatField';
@@ -163,17 +163,21 @@ export default function ItemSheet(props) {
   const personName = (pid) => period?.people?.[pid]?.name || 'someone';
   const driveOwners = Object.keys(drive || {}).filter((pid) => Object.keys(drive[pid]?.items || {}).length || Object.keys(drive[pid]?.rides || {}).length);
   const computed = Boolean(item.auto || item.link?.cashcard);
+  const groupNameOf = (t) => period?.tabs?.[t]?.name || 'Untitled';
   const poolSource = item.pool ? findAny(period, item.pool) : null;
+  // Any item in any group (its own too), savings pots included — but not itself,
+  // and not one whose own budget already comes from somewhere else (no loops).
   const poolOptions = Object.entries(period?.items || {})
-    .filter(([t]) => t !== tabId)
     .flatMap(([t, items]) =>
       Object.entries(items || {})
-        .filter(([, it]) => it && !it.pool && !it.track)
+        .filter(([id, it]) => it && id !== itemId && !it.pool)
         // A combined item offers its parts (e.g. Combined → Allowances) as well as itself.
         .flatMap(([id, it]) => [{ id, it, t }, ...Object.entries(it.parts || {}).map(([pid, p]) => ({ id: pid, it: p, t, parent: it }))]),
     )
-    .sort((a, b) => Number(Boolean(b.it.auto)) - Number(Boolean(a.it.auto)) || String(a.it.name || '').localeCompare(String(b.it.name || '')));
-  const groupNameOf = (t) => period?.tabs?.[t]?.name || 'Untitled';
+    .sort((a, b) => String(groupNameOf(a.t)).localeCompare(String(groupNameOf(b.t))) || Number(Boolean(b.it.auto)) - Number(Boolean(a.it.auto)) || String(a.it.name || '').localeCompare(String(b.it.name || '')));
+  const fromPot = Boolean(poolSource?.item?.track);
+  const potMode = fromPot && item.poolMode === 'balance' ? 'balance' : 'monthly';
+  const poolBudget = poolSource ? (fromPot && potMode === 'balance' ? potBalance(item.pool, tracks?.[item.pool], periods, monthOnly ? pk : `${pk}-12`, spending) : monthlyOf(poolSource.item)) : 0;
   const billDate = `${pk}-${/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') ? item.date.slice(8, 10) : '01'}`;
   const cardBm = item.card && cardMap?.[item.card] && monthOnly ? billMonth(billDate, cardMap[item.card]) : null;
 
@@ -230,10 +234,10 @@ export default function ItemSheet(props) {
         )}
         {!isGroup && poolSource && (
           <div className="cs-computed">
-            <b className="big-amount-ro">{formatMoney(monthlyOf(poolSource.item), currency)}</b>
+            <b className="big-amount-ro">{formatMoney(poolBudget, currency)}</b>
             <span className="muted small">
               Shared budget from {poolSource.parent ? `${poolSource.parent.name || 'Combined'} → ` : ''}
-              {poolSource.item.name || 'another item'} ({groupNameOf(poolSource.tabId)}) · not counted in {tabName || 'this group'}’s total
+              {poolSource.item.name || 'another item'} ({groupNameOf(poolSource.tabId)}){fromPot ? (potMode === 'balance' ? ' · money in the pot, spends come out of it' : ' · the pot’s monthly amount') : ''} · not counted in {tabName || 'this group'}’s total
             </span>
           </div>
         )}
@@ -413,12 +417,25 @@ export default function ItemSheet(props) {
                   {poolOptions.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.parent ? `${o.parent.name || 'Combined'} → ` : ''}
+                      {o.it.track ? '🐷 ' : ''}
                       {o.it.name || 'Untitled'} · {groupNameOf(o.t)}
                       {o.it.auto ? ' (automatic)' : ''}
                     </option>
                   ))}
                 </select>
               </label>
+            )}
+            {kind === 'budget' && fromPot && (
+              <div className="seg pot-mode" role="group" aria-label="Use from the pot">
+                {[
+                  ['balance', 'Money in the pot'],
+                  ['monthly', 'Pot’s monthly amount'],
+                ].map(([k, l]) => (
+                  <button key={k} type="button" className={potMode === k ? 'on' : ''} aria-pressed={potMode === k} onClick={() => saveMany({ poolMode: k })}>
+                    {l}
+                  </button>
+                ))}
+              </div>
             )}
             {cards.length > 0 && (
               <label className="field inline-field">
@@ -479,7 +496,7 @@ export default function ItemSheet(props) {
         {kind === 'savings' && (
           <section className="sheet-section">
             <h3>Savings pot</h3>
-            <SavingsTracker ledgerId={ledgerId} itemId={itemId} pk={pk} track={tracks?.[itemId]} periods={periods} currency={currency} name={item.name} username={username} />
+            <SavingsTracker ledgerId={ledgerId} itemId={itemId} pk={pk} spending={spending} track={tracks?.[itemId]} periods={periods} currency={currency} name={item.name} username={username} />
           </section>
         )}
         {isGroup && (

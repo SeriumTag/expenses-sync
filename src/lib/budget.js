@@ -303,7 +303,7 @@ export const potSince = (itemId, track, periods, upTo) => track?.start?.since ||
 // track.closed = the month it was deleted / removed from the list. Only the
 // balance carries on — nothing here counts as an expense.
 // [{ id, item, tabId, fromKey, balance }]
-export function heldPots(periods, tracks, pk) {
+export function heldPots(periods, tracks, pk, spending) {
   if (!pk || isYearKey(pk)) return [];
   const last = new Map();
   for (const k of Object.keys(periods || {}).filter((x) => !isYearKey(x) && x < pk).sort()) {
@@ -316,7 +316,7 @@ export function heldPots(periods, tracks, pk) {
     if (!p.item?.track || findItem(periods[pk], p.id)) continue;
     const track = tracks?.[p.id];
     if (track?.closed && track.closed <= pk && track.closed > p.fromKey) continue;
-    const balance = Math.round(potBalance(p.id, track, periods, pk) * 100) / 100;
+    const balance = Math.round(potBalance(p.id, track, periods, pk, spending) * 100) / 100;
     if (balance > 0) out.push({ ...p, balance });
   }
   return out.sort((a, b) => String(a.item.name || '').localeCompare(String(b.item.name || '')));
@@ -327,7 +327,24 @@ export function heldPots(periods, tracks, pk) {
 // month saved from `since` onward. Without a start, it's everything saved since
 // the pot's first month, so the money stays until it's withdrawn.
 // Withdrawals from the pot count against it too (from `since`, up to `upTo`).
-export function potBalance(itemId, track, periods, upTo) {
+// Spends on budgets that use a pot's money (pool = the pot, poolMode 'balance'),
+// by their own date, from month `since` to `upTo`, up to today.
+export function potSpent(potId, periods, spending, since, upTo) {
+  if (!spending) return 0;
+  const ids = new Set();
+  for (const [k, p] of Object.entries(periods || {})) {
+    if (isYearKey(k) || k > upTo) continue;
+    for (const items of Object.values(p?.items || {})) for (const [id, it] of Object.entries(items || {})) if (it?.pool === potId && it.poolMode === 'balance') ids.add(id);
+  }
+  const today = new Date().toLocaleDateString('en-CA');
+  let sum = 0;
+  for (const id of ids) for (const s of Object.values(spending[id] || {})) {
+    const m = String(s?.date || '').slice(0, 7);
+    if (m >= since && m <= upTo && s.date <= today) sum += Number(s.amount) || 0;
+  }
+  return sum;
+}
+export function potBalance(itemId, track, periods, upTo, spending) {
   const start = track?.start;
   const since = potSince(itemId, track, periods, upTo);
   let total = Number(start?.amount) || 0;
@@ -339,7 +356,7 @@ export function potBalance(itemId, track, periods, upTo) {
     const month = w.date.slice(0, 7);
     if (month >= since && month <= upTo && w.date <= today) total -= Number(w.amount) || 0;
   }
-  return total;
+  return total - potSpent(itemId, periods, spending, since, upTo);
 }
 
 // Money taken out of a pot: track.withdrawals = { id: { amount, date: "YYYY-MM-DD", note, by, at } }.
@@ -583,6 +600,13 @@ export function budgetStatus(item, itemId, spending, pk, ctx) {
   const extra = { logged, onLaterBills };
   if (item?.pool && ctx?.period) {
     const { source, members } = poolOf(ctx.period, item.pool);
+    // Budget from the money in a savings pot: what's left is the pot itself.
+    if (source?.item?.track && item.poolMode === 'balance') {
+      const upTo = isYearKey(pk) ? `${pk}-12` : pk;
+      const left = Math.round(potBalance(item.pool, ctx.tracks?.[item.pool], ctx.periods, upTo, spending) * 100) / 100;
+      const potSpends = members.filter((m) => m.item.poolMode === 'balance').reduce((s, m) => s + sumSpends(spendsIn(spending, m.id, pk)), 0);
+      return { ...extra, budget: left + potSpends, spent: potSpends, left, spends, ownSpent: spent, pool: { name: source.item.name || 'the pot', tabId: source.tabId, count: members.length, fromPot: true } };
+    }
     const budget = source && !isPaused(source.parent || source.item, pk) ? monthlyOf(source.item) * (isYearKey(pk) ? 12 : 1) : 0;
     const poolSpent = members.reduce((s, m) => s + sumSpends(spendsIn(spending, m.id, pk, cards, m.item.card)), 0);
     return { ...extra, budget, spent: poolSpent, left: budget - poolSpent, spends, ownSpent: spent, pool: { name: source?.item?.name || 'the shared budget', tabId: source?.tabId, count: members.length } };
@@ -668,4 +692,64 @@ export function trackedItems(period, tabs) {
       .filter((item) => item.track)
       .map((item) => ({ id: item.id, item, tabId: t.id, tabName: t.name })),
   );
+}
+
+// ── Weekly spend per person (Home) ──────────────────────────────────
+// Monday–Sunday weeks, cut to the month: [{ start, end, label }]
+export function weeksInMonth(pk) {
+  if (!pk || isYearKey(pk)) return [];
+  const y = Number(pk.slice(0, 4));
+  const m = Number(pk.slice(5, 7)) - 1;
+  const last = new Date(y, m + 1, 0).getDate();
+  const out = [];
+  let d = 1;
+  while (d <= last) {
+    const dow = (new Date(y, m, d).getDay() + 6) % 7; // Monday = 0
+    const end = Math.min(last, d + (6 - dow));
+    out.push({ start: `${pk}-${pad2(d)}`, end: `${pk}-${pad2(end)}`, label: d === end ? `${d}` : `${d}–${end}` });
+    d = end + 1;
+  }
+  return out;
+}
+// Is an item counted in the weekly view? picks = { itemId: true|false };
+// unset: spending budgets yes, bills no, savings never.
+export const weeklyPicked = (item, id, picks) => (item?.track ? false : picks?.[id] ?? Boolean(item?.budget));
+// Each person's spending by week of the month, from the ticked items in the
+// groups they pay for: spends by their own date, bills on their date.
+// { weeks, people: [{ id, name, perWeek, total, entries: [[...]] }], shared }
+export function weeklySpend(period, pk, spending, picks) {
+  const weeks = weeksInMonth(pk);
+  const weekOf = (ds) => weeks.findIndex((w) => ds >= w.start && ds <= w.end);
+  const payers = {};
+  for (const [pid, p] of Object.entries(period?.people || {})) for (const t of Object.keys(p?.tabs || {})) (payers[t] ||= []).push(pid);
+  const shared = Object.values(payers).some((l) => l.length > 1);
+  const people = sorted(period?.people).map((p) => ({ id: p.id, name: p.name || 'Unnamed', perWeek: weeks.map(() => 0), entries: weeks.map(() => []), total: 0 }));
+  const byId = Object.fromEntries(people.map((p) => [p.id, p]));
+  const add = (tabId, wi, entry) => {
+    if (wi < 0) return;
+    for (const pid of payers[tabId] || []) {
+      const p = byId[pid];
+      if (!p) continue;
+      p.perWeek[wi] += entry.amount;
+      p.total += entry.amount;
+      p.entries[wi].push(entry);
+    }
+  };
+  for (const [tabId, items] of Object.entries(period?.items || {})) {
+    for (const [id, item] of Object.entries(items || {})) {
+      if (!item || !weeklyPicked(item, id, picks) || isPaused(item, pk)) continue;
+      if (item.budget) {
+        for (const s of spendsIn(spending, id, pk)) add(tabId, weekOf(s.date), { date: s.date, name: s.note || item.name || 'Spend', item: item.name || '', amount: Number(s.amount) || 0 });
+      } else {
+        const date = `${pk}-${/^\d{4}-\d{2}-\d{2}$/.test(item.date || '') ? item.date.slice(8, 10) : '01'}`;
+        add(tabId, weekOf(date), { date, name: item.name || 'Bill', item: item.name || '', amount: Math.round(monthlyOf(item) * 100) / 100 });
+      }
+    }
+  }
+  for (const p of people) {
+    p.perWeek = p.perWeek.map((v) => Math.round(v * 100) / 100);
+    p.total = Math.round(p.total * 100) / 100;
+    p.entries.forEach((l) => l.sort((a, b) => a.date.localeCompare(b.date)));
+  }
+  return { weeks, people, shared };
 }

@@ -116,7 +116,7 @@ export default function ItemRow(props) {
           <span className="per-small">{poolName ? 'shared' : amountSuffix(item, shownView, noBudget)}</span>
         </span>
         {item.track && ctx?.periods && (
-          <span className="ep2-left pos">{formatMoney(potBalance(item.id, ctx.tracks?.[item.id], ctx.periods, isYearKey(pk) ? `${pk}-12` : pk), currency)} in pot</span>
+          <span className="ep2-left pos">{formatMoney(potBalance(item.id, ctx.tracks?.[item.id], ctx.periods, isYearKey(pk) ? `${pk}-12` : pk, ctx.spending), currency)} in pot</span>
         )}
         {status && (!noBudget || poolName) && (
           <span className={`ep2-left ${status.left < 0 ? 'neg' : 'pos'}`}>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { MONTHS, currentMonthKey, firstSavingMonth, isYearKey, monthIndexOf, monthKey, potBalance, potSince, savingsMonths, savingsTotal, withdrawalList, yearOf } from '../lib/budget';
+import { MONTHS, currentMonthKey, firstSavingMonth, isYearKey, monthIndexOf, monthKey, potBalance, potSince, potSpent, savingsMonths, savingsTotal, withdrawalList, yearOf } from '../lib/budget';
 import { confirmTwice } from '../lib/confirm';
 import { newKey, patchPath, setPath } from '../lib/db';
 import { formatMoney, parseAmount } from '../lib/format';
@@ -12,7 +12,7 @@ const dayName = (d) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice(5, 7))
 // A savings pot: what's in it, the money that was there before (never an
 // expense), withdrawals, and the savings month by month. Each month defaults
 // to that month's budget (if there is one) and can be adjusted.
-export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, currency, name, username }) {
+export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, currency, name, username, spending }) {
   const year = yearOf(pk);
   const months = savingsMonths(year, itemId, track?.log, periods);
   const total = savingsTotal(months);
@@ -25,11 +25,12 @@ export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, c
   const now = currentMonthKey();
   const start = track?.start;
   const startAmount = Number(start?.amount) || 0;
-  const balance = potBalance(itemId, track, periods, upTo);
+  const balance = potBalance(itemId, track, periods, upTo, spending);
+  const usedBy = Math.round(potSpent(itemId, periods, spending, potSince(itemId, track, periods, upTo), upTo) * 100) / 100;
   const history = withdrawalList(track);
   const from = potSince(itemId, track, periods, upTo);
   const taken = history.reduce((s, w) => (w.date.slice(0, 7) >= from && w.date.slice(0, 7) <= upTo && w.date <= today() ? s + (Number(w.amount) || 0) : s), 0);
-  const saved = balance - startAmount + taken;
+  const saved = balance - startAmount + taken + usedBy;
 
   // A new start amount applies from the first month with saving, so those
   // months are added on top of it. It can be moved to any of the last 24 months.
@@ -65,6 +66,7 @@ export default function SavingsTracker({ ledgerId, itemId, pk, track, periods, c
       </div>
       <p className="muted small pot-working">
         Start {formatMoney(startAmount, currency)} + saved {formatMoney(saved, currency)} − taken out {formatMoney(taken, currency)}
+        {usedBy > 0 ? ` − spent from it ${formatMoney(usedBy, currency)}` : ''}
       </p>
 
       <div className="pot-capital">

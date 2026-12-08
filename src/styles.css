@@ -2322,3 +2322,30 @@ body {
 .held-pot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; padding: 10px 4px; border: none; border-top: 1px dashed var(--line); background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; position: relative; z-index: 1; }
 .hp-main { display: flex; flex-direction: column; min-width: 0; }
 .withdraw-all { justify-self: start; }
+.pot-mode button { font-size: 12.5px; }
+
+/* Home: weekly spend per person */
+.weekly-card .home-card-head .btn { flex-shrink: 0; }
+.wk-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12.5px; font-weight: 700; position: relative; z-index: 1; }
+.wk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.wk-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; height: 150px; margin: 10px 0 6px; position: relative; z-index: 1; }
+.wk-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 2px 2px; border: none; border-radius: 10px; background: none; font: inherit; color: var(--text); cursor: pointer; }
+.wk-group.current { background: var(--accent-soft); }
+.wk-group.picked { outline: 2px solid var(--accent); }
+.wk-bars-row { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; min-height: 0; }
+.wk-bar-col { flex: 1; max-width: 20px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.wk-bar-col i { display: block; width: 100%; border-radius: 4px 4px 1px 1px; }
+.wk-val { font-size: 9.5px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+.wk-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; white-space: nowrap; }
+.wk-group.current .wk-lbl { color: var(--text); font-weight: 900; }
+.wk-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.wk-table th, .wk-table td { padding: 6px 4px; text-align: right; border-top: 1px dashed var(--line); }
+.wk-table th:first-child, .wk-table td:first-child { text-align: left; white-space: nowrap; }
+.wk-table th { font-size: 11.5px; color: var(--muted); border-top: none; }
+.wk-table tbody tr { cursor: pointer; }
+.wk-table tr.current td { font-weight: 800; }
+.wk-table tfoot td { font-weight: 900; border-top: 1.5px solid var(--line); }
+.wk-detail-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); position: relative; z-index: 1; }
+.wk-who { font-size: 12px; font-weight: 900; }
+.wk-entry { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 8px; font-size: 13px; padding: 2px 0; }
+.wk-entry span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }

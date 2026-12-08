@@ -328,7 +328,7 @@ export default function Ledger({ ledgerId, username, theme, onThemeChange, ledge
   }
 
   const currency = meta.currency ?? '$';
-  const budgetCtx = { year: yearOf(pk), tracks: data.tracks, periods, spending: data.spending, pk, period, cards: data.cards || {}, people: period?.people || {}, drive: data.drive, ledgerId };
+  const budgetCtx = { year: yearOf(pk), tracks: data.tracks, periods, spending: data.spending, pk, period, cards: data.cards || {}, people: period?.people || {}, drive: data.drive, ledgerId, settings: data.settings };
   const categoryList = categoriesIn(period, view, budgetCtx);
   const categoryNames = categoryList.map((c) => c.label);
   // Every category that exists anywhere (for people who can only pick one).
@@ -770,7 +770,7 @@ export default function Ledger({ ledgerId, username, theme, onThemeChange, ledge
         />
 
         {sheet?.type === 'pot' && (
-          <PotSheet key={sheet.pot.id} ledgerId={ledgerId} pk={pk} pot={sheet.pot} track={data.tracks?.[sheet.pot.id]} periods={periods} currency={currency} username={username} onClose={() => setSheet(null)} />
+          <PotSheet key={sheet.pot.id} ledgerId={ledgerId} pk={pk} pot={sheet.pot} track={data.tracks?.[sheet.pot.id]} periods={periods} currency={currency} username={username} spending={data.spending} onClose={() => setSheet(null)} />
         )}
         {sheetItem && (
           <ItemSheet

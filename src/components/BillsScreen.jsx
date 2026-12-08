@@ -43,7 +43,7 @@ export default function BillsScreen(props) {
   // Bills priced per year, plus (for all groups) bills that repeat yearly, spread over 12 months.
   const setAside = shownTabs.reduce((sum, t) => sum + setAsideTab(period.items?.[t.id]), 0) + (group === 'all' ? yearlyRecurringSetAside(ctx.periods, yearOf(pk)) : 0);
   // Pots from earlier months that still have money in them.
-  const held = heldPots(ctx.periods, ctx.tracks, pk).filter((p) => group === 'all' || p.tabId === group);
+  const held = heldPots(ctx.periods, ctx.tracks, pk, ctx.spending).filter((p) => group === 'all' || p.tabId === group);
   const due = /^\d{4}$/.test(pk) ? `${pk}-12` : pk;
 
   // Home's cards land on their section.
@@ -236,7 +236,7 @@ export default function BillsScreen(props) {
           {SECTIONS.map((s) => {
             const list = bySection[s.key];
             const sum = list.reduce((acc, e) => acc + amountInView(e.item, e.item.id, view, ctx), 0);
-            const saved = s.key === 'savings' ? list.reduce((acc, e) => acc + potBalance(e.item.id, ctx.tracks?.[e.item.id], ctx.periods, due), 0) + held.reduce((acc, p) => acc + p.balance, 0) : 0;
+            const saved = s.key === 'savings' ? list.reduce((acc, e) => acc + potBalance(e.item.id, ctx.tracks?.[e.item.id], ctx.periods, due, ctx.spending), 0) + held.reduce((acc, p) => acc + p.balance, 0) : 0;
             const potCount = s.key === 'savings' ? list.length + held.length : 0;
             const drag = group === 'all' ? null : drags[s.key];
             return (
